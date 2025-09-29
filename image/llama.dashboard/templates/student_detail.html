@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Student Detail: {{ student.id_student }} - {{ code_module }} {{ code_presentation }}</title>
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="/static/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+
+  <!-- Chart.js and Plugins -->
+  <script src="/static/js/chart.js"></script>
+  <script src="/static/js/chartjs-plugin-annotation.min.js"></script>
+</head>
+<body>
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="title">OULAD</div>
+    <div class="module-dropdown">
+      <select id="moduleSelect" class="form-select" onchange="location = this.value;">
+        <option selected disabled hidden>{{ code_module }} {{ code_presentation }}</option>
+        {% for course in courses %}
+          <option
+            value="{{ url_for('students_page', code_module=course.code_module, code_presentation=course.code_presentation) }}"
+          >
+            {{ course.code_module }} {{ course.code_presentation }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="list-group">
+      <a href="/" class="list-group-item list-group-item-action">Home</a>
+      <a
+        href="{{ url_for('module_page', code_module=code_module, code_presentation=code_presentation) }}"
+        class="list-group-item list-group-item-action"
+      >
+        Dashboard
+      </a>
+      <a
+        href="{{ url_for('students_page', code_module=code_module, code_presentation=code_presentation) }}"
+        class="list-group-item list-group-item-action active"
+      >
+        Student List
+      </a>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div class="main-content px-5">
+    <h1 class="my-4">
+      Student Detail: {{ student.id_student }} ({{ code_module }} {{ code_presentation }})
+    </h1>
+
+    <!-- Student Information Card -->
+    <div class="card mb-4">
+      <div class="card-body">
+        <h5 class="card-title">Student Information</h5>
+        <p>
+          <strong>Gender:</strong>
+          {% if student.gender == "M" %}
+            Male
+          {% elif student.gender == "F" %}
+            Female
+          {% else %}
+            {{ student.gender }}
+          {% endif %}
+        </p>
+        <p><strong>Region:</strong> {{ student.region }}</p>
+        <p><strong>Highest Education:</strong> {{ student.highest_education }}</p>
+        <p><strong>Final Result:</strong> {{ student.final_result }}</p>
+      </div>
+    </div>
+
+    <!-- Charts Row #1 -->
+    <div class="row">
+      <!-- Student vs. Average Scores -->
+      <div class="col-md-6">
+        <div class="card chart-card mb-4">
+          <div class="card-header">Student vs Average Scores</div>
+          <div class="card-body">
+            <canvas id="scoreChart" width="400" height="200"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Student Engagement Overview -->
+      <div class="col-md-6">
+        <div class="card chart-card mb-4">
+          <div class="card-header">Student Engagement Overview</div>
+          <div class="card-body">
+            <canvas id="engagementChart" width="400" height="200"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Charts Row #2: Assessment Submission Timeline -->
+    <div class="row">
+      <div class="col-md-12">
+        <div class="card chart-card mb-4">
+          <div class="card-header">Assessment Submission Timeline</div>
+          <div class="card-body">
+            <canvas id="submissionTimeline" width="800" height="200"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden Data for Charts -->
+   
+  <script id="scoreData" type="application/json">
+    {
+      "student_assessment_data": {{ student_assessment_data|tojson|safe }},
+      "averageScores": {{ average_scores|tojson|safe }}
+    }
+  </script>
+  <script id="engagementData" type="application/json">
+    {{ engagement_data|tojson|safe }}
+  </script>
+  <script id="timelineData" type="application/json">
+    {{ timeline_data|tojson|safe }}
+  </script>
+  <script id="averageEngagementData" type="application/json">
+    {{ average_engagement_data|tojson|safe }}
+  </script>
+
+  <!-- Charts Initialization -->
+  <script>
+    /**
+     * Safely parse JSON from a <script type="application/json" /> tag by ID.
+     */
+    function parseJSONScript(tagId) {
+      const el = document.getElementById(tagId);
+      if (!el) return null;
+      try {
+        return JSON.parse(el.textContent);
+      } catch (err) {
+        console.error(`Error parsing JSON in element #${tagId}:`, err);
+        return null;
+      }
+    }
+
+    // ------------------------------------------------
+    // 1. Student vs. Average Scores
+    // ------------------------------------------------
+    const scoreData = parseJSONScript('scoreData') || { labels: [], data: [] };
+
+    const scoreCtx = document.getElementById('scoreChart').getContext('2d');
+    new Chart(scoreCtx, {
+      type: 'bar',
+      data: {
+        labels: scoreData.averageScores.labels,
+        datasets: [
+          {
+            label: 'Student Score',
+            data: scoreData.student_assessment_data.data,
+            backgroundColor: '#42A5F5'
+          },
+          {
+            label: 'Average Score',
+            data: scoreData.averageScores.data,
+            backgroundColor: '#4CAF50'
+          }
+        ]
+      },
+      options: {
+        scales: {
+          x: { title: { display: true, text: 'Assessment' } },
+          y: { title: { display: true, text: 'Score' }, beginAtZero: true }
+        }
+      }
+    });
+
+    // ------------------------------------------------
+    // 2. Student Engagement
+    // ------------------------------------------------
+    const engagementData = parseJSONScript('engagementData') || { labels: [], data: [] };
+    const averageEngagementData = parseJSONScript('averageEngagementData') || { labels: [], data: [] };
+    const timelineData = parseJSONScript('timelineData') || { submission_data: [], cutoff_data: [] };
+
+    // Derive cutoff weeks from timelineData.cutoff_data (assuming "date" is in days from start)
+    const cutoffWeeks = timelineData.cutoff_data.map(item => item.date / 7);
+
+    const engagementCtx = document.getElementById('engagementChart').getContext('2d');
+    new Chart(engagementCtx, {
+      type: 'line',
+      data: {
+        labels: averageEngagementData.labels,
+        datasets: [
+          {
+            label: 'Student Weekly (Clicks)',
+            data: engagementData.data,
+            borderColor: '#42A5F5',
+          },
+          {
+            label: 'Average Weekly (Clicks)',
+            data: averageEngagementData.data,
+            borderColor: '#4CAF50',
+          },
+          {
+            label: 'Cutoff Days',
+            data: new Array(engagementData.labels.length).fill(null),
+            borderColor: 'red',
+            borderWidth: 2,
+            borderDash: [5, 5],
+            pointRadius: 0,
+            fill: false
+          }
+        ]
+      },
+      options: {
+        scales: {
+          x: { title: { display: true, text: 'Week' } },
+          y: { title: { display: true, text: 'Total Clicks' }, beginAtZero: true }
+        },
+        plugins: {
+          annotation: {
+            annotations: cutoffWeeks.map(week => ({
+              type: 'line',
+              xMin: week,
+              xMax: week,
+              borderColor: 'red',
+              borderWidth: 1,
+              borderDash: [10, 5]
+            }))
+          }
+        }
+      }
+    });
+
+    // ------------------------------------------------
+    // 3. Assessment Submission Timeline
+    // ------------------------------------------------
+
+    // Parse JSON data
+    const { submission_data: submissions = [], cutoff_data: cutoffs = [] } = parseJSONScript('timelineData') || {};
+
+    // Create a mapping from assessment ID to a formatted label (e.g. "1752 (TMA)")
+    const assessmentLabels = {};
+    [...submissions, ...cutoffs].forEach(item => {
+      assessmentLabels[item.id_assessment] = `${item.id_assessment} (${item.assessment})`;
+    });
+
+    // Get the unique assessment IDs (as numbers) and sort them
+    const uniqueAssessmentIds = Object.keys(assessmentLabels)
+      .map(Number)
+      .sort((a, b) => a - b);
+
+    // Create an array of y‑axis labels corresponding to the assessments present
+    const yAxisLabels = uniqueAssessmentIds.map(id => assessmentLabels[id]);
+
+    // Remap your submissions so that the y‑value is the label instead of the numeric id.
+    const mappedSubmissions = submissions.map(sub => {
+      // Find the corresponding cutoff (if any) for this assessment
+      const matchedCutoff = cutoffs.find(c => c.id_assessment === sub.id_assessment);
+      return {
+        x: sub.date_submitted,
+        y: assessmentLabels[sub.id_assessment], // Use the formatted label here
+        label: assessmentLabels[sub.id_assessment],
+        id_assessment: sub.id_assessment,
+        submissionDay: sub.date_submitted,
+        cutoffDay: matchedCutoff ? matchedCutoff.date : null
+      };
+    });
+
+    // Remap cutoff data and decide its color based on whether a submission exists
+    const mappedCutoffs = cutoffs.map(c => {
+      // Ensure we count only submissions with a valid submission day
+      const matchingSubs = submissions.filter(sub => 
+        Number(sub.id_assessment) === Number(c.id_assessment) && sub.date_submitted
+      );
+      console.log(`Cutoff for assessment ${c.id_assessment}: found ${matchingSubs.length} valid submission(s)`, matchingSubs);
+      
+      // Color red if no valid submission exists, otherwise use the default cutoff color.
+      const hasSubmission = matchingSubs.length > 0;
+      return {
+        x: c.date,
+        y: assessmentLabels[c.id_assessment],
+        label: assessmentLabels[c.id_assessment],
+        id_assessment: c.id_assessment,
+        backgroundColor: hasSubmission ? '#FF7043' : '#FF0000'
+      };
+    });
+
+    // Chart.js scatter chart with the y‑axis defined as a category axis.
+    const timelineCtx = document.getElementById('submissionTimeline').getContext('2d');
+    new Chart(timelineCtx, {
+      type: 'scatter',
+      data: {
+        datasets: [
+          {
+            label: 'Submissions',
+            data: mappedSubmissions,
+            backgroundColor: '#42A5F5',
+            pointRadius: 7,
+            pointHoverRadius: 9
+          },
+          {
+            label: 'Cutoff Dates',
+            data: mappedCutoffs,
+            pointBackgroundColor: mappedCutoffs.map(p => p.backgroundColor),
+            pointStyle: 'triangle',
+            pointRadius: 9,
+            pointHoverRadius: 11
+          }
+        ]
+      },
+      options: {
+        scales: {
+          x: {
+            title: { display: true, text: 'Day' }
+          },
+          y: {
+            // Use a category scale and reverse the order so that the lowest ID is at the bottom.
+            type: 'category',
+            labels: yAxisLabels,
+            reverse: true,
+            title: { display: true, text: 'Assessment' }
+          }
+        },
+        plugins: {
+          tooltip: {
+            callbacks: {
+              label: function(ctx) {
+                const point = ctx.raw || {};
+                let tooltipLabel = point.label || '';
+                if (point.submissionDay !== undefined) {
+                  tooltipLabel += ` | Submission: Day ${point.submissionDay}`;
+                  if (point.cutoffDay !== null) {
+                    const dayDiff = point.submissionDay - point.cutoffDay;
+                    if (dayDiff > 0) {
+                      tooltipLabel += ` | Late Submission (${dayDiff} day${dayDiff === 1 ? '' : 's'} late)`;
+                    } else if (dayDiff < 0) {
+                      tooltipLabel += ` | On Time (${Math.abs(dayDiff)} day${Math.abs(dayDiff) === 1 ? '' : 's'} early)`;
+                    } else {
+                      tooltipLabel += ` | On Time`;
+                    }
+                  }
+                } else if (point.x && point.label) {
+                  tooltipLabel += ` | Cut-off Day: Day ${point.x}`;
+                }
+                return tooltipLabel;
+              }
+            }
+          }
+        }
+      }
+    });
+
+  </script>
+
+  <!-- Bootstrap JS -->
+  <script src="/static/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

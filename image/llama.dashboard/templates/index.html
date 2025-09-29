@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Home</title>
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="/static/css/style.css" />
+  <link rel="stylesheet" href="/static/css/bootstrap.min.css" />
+
+  <!-- Chart.js -->
+  <script src="/static/js/chart.js"></script>
+</head>
+<body>
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="title">OULAD</div>
+    <div class="module-dropdown">
+      <select id="moduleSelect" class="form-select" onchange="location = this.value;">
+        <option selected disabled hidden>Search module...</option>
+        {% for course in courses %}
+          <option
+            value="{{ url_for('module_page', code_module=course.code_module, code_presentation=course.code_presentation) }}"
+          >
+            {{ course.code_module }} {{ course.code_presentation }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="list-group">
+      <a href="/" class="list-group-item list-group-item-action active">Home</a>
+      <!-- Dashboard and Student List are disabled on Home page, so not shown -->
+    </div>
+  </div>
+
+  <!-- Main Container -->
+  <div class="main-content px-5">
+    <!-- Year Filter Dropdown -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div style="width: 250px;">
+        <select id="yearFilter" class="form-select" onchange="updateCharts()">
+          {% set unique_courses = courses | map(attribute='code_presentation') | unique %}
+          {% for code_presentation in unique_courses %}
+            <option value="{{ code_presentation }}">{{ code_presentation }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="text-end">
+        <h5>
+          Total Modules: {{ total_modules }} |
+          Total Students: {{ total_students }}
+        </h5>
+      </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div class="row g-3 mb-4">
+      <!-- Student Count Chart -->
+      <div class="col-md-6">
+        <div class="card chart-card">
+          <div class="card-header">Student Count</div>
+          <div class="card-body">
+            <canvas id="studentCountChart" width="350" height="175"></canvas>
+          </div>
+        </div>
+      </div>
+      <!-- Fail/Withdrawn Chart -->
+      <div class="col-md-6">
+        <div class="card chart-card">
+          <div class="card-header">Fail Rate</div>
+          <div class="card-body">
+            <canvas id="failureWithdrawalChart" width="350" height="175"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Search Field -->
+    <div class="mb-4">
+      <input
+        type="text"
+        id="searchInput"
+        class="form-control"
+        placeholder="Search for modules..."
+        onkeyup="filterCards()"
+      />
+    </div>
+
+    <!-- Module Cards -->
+    <div class="row" id="moduleCards">
+      {% for course in courses %}
+        <div class="col-md-2 mb-2 card-container">
+          <a
+            href="{{ url_for('module_page', code_module=course.code_module, code_presentation=course.code_presentation) }}"
+            class="card-link"
+          >
+            <div class="card module-card">
+              <div class="card-body">
+                <h5 class="card-title" style="font-size: 1.4rem;">
+                  {{ course.code_module }} {{ course.code_presentation }}
+                </h5>
+              </div>
+            </div>
+          </a>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="/static/js/bootstrap.bundle.min.js"></script>
+  <script>
+    let studentCountChart = null;
+    let failureWithdrawalChart = null;
+
+    /**
+     * Create or update a chart with given config.
+     * If the chart instance already exists, destroy it first.
+     */
+    function createOrUpdateChart(chartRef, ctx, config) {
+      if (chartRef) {
+        chartRef.destroy();
+      }
+      return new Chart(ctx, config);
+    }
+
+    /**
+     * Fetches data & updates the 'Student Count' and 'Fail' charts.
+     */
+    function updateCharts() {
+      const yearFilter = document.getElementById('yearFilter').value;
+
+      // 1. Student Count Data
+      fetch(`/api/student_count/${yearFilter}`)
+        .then(res => res.json())
+        .then(data => {
+          const { modules, student_counts } = data;
+          const ctx1 = document.getElementById('studentCountChart').getContext('2d');
+
+          studentCountChart = createOrUpdateChart(studentCountChart, ctx1, {
+            type: 'bar',
+            data: {
+              labels: modules,
+              datasets: [{
+                label: `Student Count`,
+                data: student_counts,
+                backgroundColor: '#4CAF50',
+              }]
+            },
+            options: {
+              responsive: true,
+              plugins: {
+                legend: { display: true },
+                title: { display: true, text: `Student Count in ${yearFilter}` }
+              },
+              scales: {
+                x: { title: { display: true, text: 'Modules' } },
+                y: { title: { display: true, text: 'Student Count' }, beginAtZero: true }
+              }
+            }
+          });
+        })
+        .catch(err => console.error('Error fetching student count data:', err));
+
+      // 2. Fail Rate Percentage
+      fetch(`/api/student_fail_rate/${yearFilter}`)
+        .then(res => res.json())
+        .then(data => {
+          const { modules, failed_percentages } = data;
+          const ctx2 = document.getElementById('failureWithdrawalChart').getContext('2d');
+
+          failureWithdrawalChart = createOrUpdateChart(failureWithdrawalChart, ctx2, {
+            type: 'bar',
+            data: {
+              labels: modules,
+              datasets: [{
+                label: 'Fail Rate (%)',
+                data: failed_percentages,
+                backgroundColor: '#dc3545',
+              }]
+            },
+            options: {
+              responsive: true,
+              plugins: {
+                legend: { display: true },
+                title: { display: true, text: `Fail Rate (%) in ${yearFilter}` }
+              },
+              scales: {
+                x: { title: { display: true, text: 'Modules' } },
+                y: { title: { display: true, text: 'Percentage (%)' }, beginAtZero: true }
+              }
+            }
+          });
+        })
+        .catch(err => console.error('Error fetching fail rate data:', err));
+    }
+
+    // Initially load charts on page load
+    updateCharts();
+
+    /**
+     * Filters module cards in the grid based on the text input.
+     */
+    function filterCards() {
+      const filterText = document.getElementById('searchInput').value.toLowerCase();
+      const cards = document.querySelectorAll('.card-container');
+
+      cards.forEach(card => {
+        const cardText = card.querySelector('.card-title').textContent.toLowerCase();
+        card.style.display = cardText.includes(filterText) ? '' : 'none';
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+      const selectElement = document.getElementById('moduleSelect');
+      const currentUrl = window.location.href;
+      // Loop over the options and compare their value with the current URL
+      for (let i = 0; i < selectElement.options.length; i++) {
+        if (selectElement.options[i].value === currentUrl) {
+          selectElement.selectedIndex = i;
+          break;
+        }
+      }
+    });
+  </script>
+</body>
+</html>

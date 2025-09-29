@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Student List: {{ code_module }} - {{ code_presentation }}</title>
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="/static/css/style.css" />
+  <link rel="stylesheet" href="/static/css/bootstrap.min.css" />
+</head>
+<body>
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="title">OULAD</div>
+    <div class="module-dropdown">
+      <select id="moduleSelect" class="form-select" onchange="location = this.value;">
+        <option selected disabled hidden>{{ code_module }} {{ code_presentation }}</option>
+        {% for course in courses %}
+          <option
+            value="{{ url_for('students_page', code_module=course.code_module, code_presentation=course.code_presentation) }}"
+          >
+            {{ course.code_module }} {{ course.code_presentation }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="list-group">
+      <a href="/" class="list-group-item list-group-item-action">Home</a>
+      <a
+        href="{{ url_for('module_page', code_module=code_module, code_presentation=code_presentation) }}"
+        class="list-group-item list-group-item-action"
+      >
+        Dashboard
+      </a>
+      <a
+        href="{{ url_for('students_page', code_module=code_module, code_presentation=code_presentation) }}"
+        class="list-group-item list-group-item-action active"
+      >
+        Student List
+      </a>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div class="main-content px-5">
+    <h1 class="my-4">
+      Student List: {{ code_module }} {{ code_presentation }}
+    </h1>
+    
+    <!-- Search Bar -->
+    <div class="mb-3">
+      <input
+        type="text"
+        id="searchInput"
+        class="form-control"
+        placeholder="Search..."
+      />
+    </div>
+    
+    <!-- Student Table -->
+    <div class="card">
+      <div class="card-body">
+        <table class="table table-striped" id="studentTable">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Student ID</th>
+              <th>Gender</th>
+              <th>Region</th>
+              <th>Highest Education</th>
+              <th>Final Result</th>
+              <th>Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for student in students %}
+              <tr onclick="window.location='{{ url_for('student_detail', id_student=student.id_student, code_module=code_module, code_presentation=code_presentation) }}'">
+                <td>{{ student.name }}</td>
+                <td>{{ student.id_student }}</td>
+                <td>
+                  {% if student.gender == "M" %}
+                    Male
+                  {% elif student.gender == "F" %}
+                    Female
+                  {% else %}
+                    {{ student.gender }}
+                  {% endif %}
+                </td>
+                <td>{{ student.region }}</td>
+                <td>{{ student.highest_education }}</td>
+                <td>{{ student.final_result }}</td>
+                <td>{{ student.result }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Scripts -->
+  <script>
+    /**
+     * Implements simple client-side search/filter for the student table.
+     */
+    const searchInput = document.getElementById('searchInput');
+    const studentTable = document.getElementById('studentTable');
+
+    searchInput.addEventListener('keyup', () => {
+      const searchValue = searchInput.value.toLowerCase();
+      const rows = studentTable.querySelectorAll('tbody tr');
+
+      rows.forEach(row => {
+        const rowText = row.textContent.toLowerCase();
+        row.style.display = rowText.includes(searchValue) ? '' : 'none';
+      });
+    });
+  </script>
+
+  <!-- Bootstrap JS -->
+  <script src="/static/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

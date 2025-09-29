@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Module: {{ code_module }} - {{ code_presentation }}</title>
+  
+  <!-- Styles -->
+  <link rel="stylesheet" href="/static/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+
+  <!-- Chart.js and Plugins -->
+  <script src="/static/js/chart.js"></script>
+  <script src="/static/js/chartjs-plugin-annotation.min.js"></script>
+</head>
+<body>
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="title">OULAD</div>
+    <div class="module-dropdown">
+      <select id="moduleSelect" class="form-select" onchange="location = this.value;">
+        <option selected disabled hidden>{{ code_module }} {{ code_presentation }}</option>
+        {% for course in courses %}
+          <option 
+            value="{{ url_for('module_page', code_module=course.code_module, code_presentation=course.code_presentation) }}"
+          >
+            {{ course.code_module }} {{ course.code_presentation }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="list-group">
+      <a href="/" class="list-group-item list-group-item-action">Home</a>
+      <a 
+        href="{{ url_for('module_page', code_module=code_module, code_presentation=code_presentation) }}" 
+        class="list-group-item list-group-item-action active"
+      >
+        Dashboard
+      </a>
+      <a 
+        href="{{ url_for('students_page', code_module=code_module, code_presentation=code_presentation) }}" 
+        class="list-group-item list-group-item-action"
+      >
+        Student List
+      </a>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div class="main-content px-5">
+    <!-- Header Section -->
+    <div class="d-flex justify-content-between align-items-center my-4">
+      <h1>Module: {{ code_module }} {{ code_presentation }}</h1>
+      <div class="text-end">
+        <h2>
+          Total Students:
+          {{ 
+             student_stats['distinct_students'] +
+             student_stats['pass_students'] +
+             student_stats['failed_students'] +
+             student_stats['withdrawn_students']
+          }}
+        </h2>
+      </div>
+    </div>
+
+    <!-- Module Statistics Cards -->
+    <div class="row g-3 mb-4">
+      <div class="col-md-3">
+        <div class="card bg-success text-white">
+          <div class="card-body">
+            <h5 class="card-title">Distinction</h5>
+            <p class="card-text">{{ student_stats['distinct_students'] }}</p>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card bg-primary text-white">
+          <div class="card-body">
+            <h5 class="card-title">Pass</h5>
+            <p class="card-text">{{ student_stats['pass_students'] }}</p>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card bg-danger text-white">
+          <div class="card-body">
+            <h5 class="card-title">Fail</h5>
+            <p class="card-text">{{ student_stats['failed_students'] }}</p>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card bg-warning text-white">
+          <div class="card-body">
+            <h5 class="card-title">Withdrawn</h5>
+            <p class="card-text">{{ student_stats['withdrawn_students'] }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hidden JSON Data (for charts) -->
+    <script type="application/json" id="engagementData">{{ engagement_data|tojson }}</script>
+    <script type="application/json" id="averageScores">{{ average_scores|tojson }}</script>
+    <script type="application/json" id="trendData">{{ trend_data|tojson }}</script>
+    <script type="application/json" id="assessmentList">{{ assessments|tojson }}</script>
+
+    <!-- Charts Row -->
+    <div class="row g-4">
+      <!-- Average Scores Chart -->
+      <div class="col-md-6">
+        <div class="card chart-card">
+          <div class="card-header">Average Scores</div>
+          <div class="card-body">
+            <canvas id="scoreChart" width="400" height="200"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Engagement Chart -->
+      <div class="col-md-6">
+        <div class="card chart-card">
+          <div class="card-header">Engagement</div>
+          <div class="card-body">
+            <canvas id="engagementChart" width="400" height="200"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Weight of Assessments Chart -->
+      <div class="col-md-6">
+        <div class="card chart-card">
+          <div class="card-header">
+            Weight of Assessments
+            <div style="font-weight: normal;">
+              Assessment Count: <span id="assessmentCount"></span>
+            </div>
+          </div>
+          <div class="card-body">
+            <canvas id="weightChart" width="400" height="200"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Submission Trends Chart -->
+      <div class="col-md-6">
+        <div class="card chart-card">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            Submission Trends
+            <select
+              id="assessmentFilter"
+              class="form-select"
+              onchange="updateSubmissionChart()"
+              style="max-width: 150px;"
+            >
+              {% for assessment in assessments %}
+                {% if assessment["name"] != "Exam" %}
+                  <option value="{{ assessment['id'] }}">
+                    {{ assessment["id"] }} ({{ assessment["name"] }})
+                  </option>
+                {% endif %}
+              {% endfor %}
+            </select>
+          </div>
+          <div class="card-body">
+            <canvas id="submissionChart" width="400" height="200"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Registration Trends Chart -->
+      <div class="col-md-12">
+        <div class="card chart-card">
+          <div class="card-header">Registration Trends</div>
+          <div class="card-body">
+            <canvas id="trendChart" width="400" height="300"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div> <!-- End Main Content -->
+
+  <!-- Bootstrap JS -->
+  <script src="/static/js/bootstrap.bundle.min.js"></script>
+
+  <!-- Charts Initialization Script -->
+  <script>
+    /**
+     * Utility function to parse JSON from a <script type="application/json" /> tag.
+     */
+    function parseJSONScript(id) {
+      const el = document.getElementById(id);
+      return el ? JSON.parse(el.textContent) : null;
+    }
+
+
+    // Get assessment data
+    const assessmentData = parseJSONScript('assessmentList') || [];
+
+    // ------------------------------------------------
+    // 1. ENGAGEMENT CHART
+    // ------------------------------------------------
+    const engagementData = parseJSONScript('engagementData') || { labels: [], data: [] };
+    const engagementCtx = document.getElementById('engagementChart').getContext('2d');
+    console.log(assessmentData);
+    const cutoffAnnotations = assessmentData
+      .filter(assessment => assessment.name !== "Exam" && assessment.date)
+      .map(assessment => {
+        const week = assessment.date / 7;
+        return {
+          type: 'line',
+          xMin: week,
+          xMax: week,
+          borderColor: 'red',
+          borderWidth: 1,
+          borderDash: [10, 5]
+        };
+      });
+
+    new Chart(engagementCtx, {
+      type: 'line',
+      data: {
+        labels: engagementData.labels,
+        datasets: [
+        {
+          label: 'Average Clicks per Week',
+          data: engagementData.data,
+          borderColor: '#4CAF50',
+          fill: true
+        },
+        {
+          // "Fake" dataset for legend to represent the cutoff line
+          label: 'Assessment Cutoff Days',
+          data: new Array(engagementData.labels.length).fill(null),
+          borderColor: 'red',
+          borderWidth: 2,
+          borderDash: [5, 5],
+          pointRadius: 0,
+          fill: false
+        }
+      ]
+      },
+      options: {
+        scales: {
+          x: { title: { text: 'Week', display: true } },
+          y: { title: { text: 'Average Clicks', display: true } }
+        },
+        plugins: {
+          annotation: {
+            annotations: cutoffAnnotations
+          }
+        }
+      }
+    });
+
+    // ------------------------------------------------
+    // 2. AVERAGE SCORES CHART
+    // ------------------------------------------------
+    const averageScores = parseJSONScript('averageScores') || { labels: [], data: [] };
+    const scoreCtx = document.getElementById('scoreChart').getContext('2d');
+    new Chart(scoreCtx, {
+      type: 'bar',
+      data: {
+        labels: averageScores.labels,
+        datasets: [{
+          label: 'Average Score',
+          data: averageScores.data,
+          backgroundColor: '#4CAF50'
+        }]
+      },
+      options: {
+        scales: {
+          x: { title: { text: 'Assessment', display: true } },
+          y: { title: { text: 'Average Score', display: true } }
+        }
+      }
+    });
+
+    // ------------------------------------------------
+    // 3. REGISTRATION TREND CHART
+    // ------------------------------------------------
+    const trendData = parseJSONScript('trendData') || { labels: [], registrations: [], unregistrations: [] };
+    const registrationCtx = document.getElementById('trendChart').getContext('2d');
+    const zeroIndex = trendData.labels.indexOf(0);
+    new Chart(registrationCtx, {
+      type: 'line',
+      data: {
+        labels: trendData.labels,
+        datasets: [
+          {
+            label: 'Registrations',
+            data: trendData.registrations,
+            borderColor: '#4CAF50',
+            fill: false
+          },
+          {
+            label: 'Unregistrations',
+            data: trendData.unregistrations,
+            borderColor: '#F44336',
+            fill: false
+          },
+          { 
+            label: 'Start of Module',
+            data: new Array(trendData.labels.length).fill(null),
+            borderColor: 'red',
+            borderWidth: 2,
+            borderDash: [5, 5],
+            pointRadius: 0,
+            fill: false
+          }
+        ]
+      },
+      options: {
+        scales: {
+          x: {
+            title: { text: 'Week', display: true },
+            ticks: { maxTicksLimit: 10 }
+          },
+          y: {
+            title: { text: 'Number of Students', display: true }
+          }
+        },
+        plugins: {
+          legend: { display: true, position: 'top' },
+          annotation: {
+            annotations: [
+              {
+                type: 'line',
+                xMin: zeroIndex,
+                xMax: zeroIndex,
+                borderColor: 'red',
+                borderWidth: 1,
+                borderDash: [10, 5]
+              }
+            ]
+          }
+        },
+        responsive: true,
+        maintainAspectRatio: false
+      }
+    });
+
+    // ------------------------------------------------
+    // 4. WEIGHT OF ASSESSMENTS CHART
+    // ------------------------------------------------
+    const weightCtx = document.getElementById('weightChart').getContext('2d');
+    new Chart(weightCtx, {
+      type: 'bar',
+      data: {
+        labels: assessmentData.map(a => `${a.id} (${a.name})`),
+        datasets: [{
+          label: 'Weight',
+          data: assessmentData.map(a => a.weight),
+          backgroundColor: '#4CAF50'
+        }]
+      },
+      options: {
+        scales: {
+          x: { title: { text: 'Assessment', display: true } },
+          y: { title: { text: 'Weight', display: true } }
+        }
+      }
+    });
+
+    // Display assessment count
+    document.getElementById('assessmentCount').textContent = assessmentData.length;
+
+    // ------------------------------------------------
+    // 5. SUBMISSION TRENDS CHART
+    // ------------------------------------------------
+    let submissionChart = null;
+
+    function updateSubmissionChart() {
+      const assessmentId = document.getElementById('assessmentFilter').value;
+      fetch(`/api/assessment_submissions/${assessmentId}`)
+        .then(response => response.json())
+        .then(submissionData => {
+          const { labels, data } = submissionData; 
+          const submissionCtx = document.getElementById('submissionChart').getContext('2d');
+
+          // Find selected assessment info to get the cutoff date
+          const selectedAssessment = assessmentData.find(a => a.id === Number(assessmentId));
+          const cutoffIndex = labels.indexOf(selectedAssessment?.date);
+
+          // Destroy existing chart if present
+          if (submissionChart) {
+            submissionChart.destroy();
+          }
+
+          submissionChart = new Chart(submissionCtx, {
+            type: 'line',
+            data: {
+              labels,
+              datasets: [
+                {
+                  label: 'Submissions',
+                  data,
+                  borderColor: '#4CAF50',
+                  fill: true
+                },
+                {
+                  // "Fake" dataset for legend to represent the cutoff line
+                  label: 'Assessment Cutoff Days',
+                  data: new Array(labels.length).fill(null),
+                  borderColor: 'red',
+                  borderWidth: 2,
+                  borderDash: [5, 5],
+                  pointRadius: 0,
+                  fill: false
+                }
+              ]
+            },
+            options: {
+              scales: {
+                x: { title: { text: 'Submission Day', display: true } },
+                y: { title: { text: 'Number of Submissions', display: true } }
+              },
+              plugins: {
+                annotation: {
+                  annotations: [
+                    {
+                      type: 'line',
+                      xMin: cutoffIndex,
+                      xMax: cutoffIndex,
+                      borderColor: 'red',
+                      borderWidth: 1,
+                      borderDash: [10, 5]
+                    }
+                  ]
+                }
+              }
+            }
+          });
+        })
+        .catch(error => console.error('Error loading submission data:', error));
+    }
+
+    // Initialize submission chart on page load
+    updateSubmissionChart();
+  </script>
+</body>
+</html>
